@@ -129,7 +129,7 @@ uint8_t TwoWire::requestFrom(uint8_t address, uint8_t quantity, uint32_t iaddres
     }
     // set rx buffer iterator vars
     _rx_buffer.tail = 0;
-    return quantity;
+    return _rx_buffer.head;     // bytes actually read: 0 if the transfer failed
 }
 
 uint8_t TwoWire::requestFrom(uint8_t address, uint8_t quantity, uint8_t sendStop)
