@@ -279,11 +279,14 @@ i2c_status_enum i2c_master_transmit(i2c_t *obj, uint8_t address, uint8_t *data, 
     /* send slave address */
     i2c_master_addressing(obj->i2c, address, I2C_TRANSMITTER);
 
-    /* wait until I2C_FLAG_ADDSEND flag is set */
+    /* wait until the address is acknowledged (ADDSEND) or not (AERR) */
     timeout = WIRE_I2C_FLAG_TIMEOUT_ADDR_ACK;
-    while ((!i2c_flag_get(obj->i2c, I2C_FLAG_ADDSEND)) && (--timeout != 0));
-    if (0 == timeout) {
-        ret = I2C_NACK_ADDR;
+    while ((0 == (I2C_STAT0(obj->i2c) & (I2C_STAT0_ADDSEND | I2C_STAT0_AERR))) && (--timeout != 0));
+    if (0 == (I2C_STAT0(obj->i2c) & I2C_STAT0_ADDSEND)) {
+        /* not acknowledged: clear AERR, which would make the next transfer fail, and release the bus */
+        i2c_flag_clear(obj->i2c, I2C_FLAG_AERR);
+        i2c_stop(obj);
+        return I2C_NACK_ADDR;
     }
 
     /* clear ADDSEND */
@@ -302,6 +305,12 @@ i2c_status_enum i2c_master_transmit(i2c_t *obj, uint8_t address, uint8_t *data, 
 
             ret = I2C_NACK_DATA;
         }
+    }
+    if (I2C_OK != ret) {
+        /* data not acknowledged: clear AERR and release the bus, even for a repeated start */
+        i2c_flag_clear(obj->i2c, I2C_FLAG_AERR);
+        i2c_stop(obj);
+        return ret;
     }
     /* if not sequential write, then send stop */
     if (stop) {
@@ -383,11 +392,14 @@ i2c_status_enum i2c_master_receive(i2c_t *obj, uint8_t address, uint8_t *data, u
     }
     /* send slave address */
     i2c_master_addressing(obj->i2c, address, I2C_RECEIVER);
+    /* wait until the address is acknowledged (ADDSEND) or not (AERR) */
     timeout = WIRE_I2C_FLAG_TIMEOUT_ADDR_ACK;
-    while ((!i2c_flag_get(obj->i2c, I2C_FLAG_ADDSEND)) && (--timeout != 0));
-
-    if (0 == timeout) {
-        ret = I2C_NACK_ADDR;
+    while ((0 == (I2C_STAT0(obj->i2c) & (I2C_STAT0_ADDSEND | I2C_STAT0_AERR))) && (--timeout != 0));
+    if (0 == (I2C_STAT0(obj->i2c) & I2C_STAT0_ADDSEND)) {
+        /* not acknowledged: clear AERR, which would make the next transfer fail, and release the bus */
+        i2c_flag_clear(obj->i2c, I2C_FLAG_AERR);
+        i2c_stop(obj);
+        return I2C_NACK_ADDR;
     }
 
     /* clear ADDSEND */
