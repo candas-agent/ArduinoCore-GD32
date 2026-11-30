@@ -573,6 +573,11 @@ i2c_status_enum i2c_slave_write_buffer(i2c_t *obj, uint8_t *data, uint16_t lengt
 
 i2c_status_enum _i2c_busy_wait(i2c_t *obj)
 {
+    /* after a transfer without STOP (endTransmission(false)) this master still holds the bus:
+       it is busy, but for us, and the next START is a repeated start */
+    if (I2C_STAT1(obj->i2c) & I2C_STAT1_MASTER) {
+        return I2C_OK;
+    }
 
     /* wait until I2C_FLAG_I2CBSY flag is reset */
     uint32_t timeout = WIRE_I2C_FLAG_TIMEOUT_BUSY;
