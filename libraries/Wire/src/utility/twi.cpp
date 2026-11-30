@@ -132,8 +132,9 @@ void i2c_init(i2c_t *obj, PinName sda, PinName scl, uint8_t address)
     pinmap_pinout(sda, PinMap_I2C_SDA);
     pinmap_pinout(scl, PinMap_I2C_SCL);
 
-    /* I2C clock configure */
-    i2c_clock_config(obj->i2c, default_speed, I2C_DTCY_2);
+    /* I2C clock configure (the peripheral must be disabled, e.g. when begin() is called again) */
+    i2c_disable(obj->i2c);
+    i2c_set_clock(obj, default_speed);
 
     /* I2C address configure */
     i2c_mode_addr_config(obj->i2c, I2C_I2CMODE_ENABLE, I2C_ADDFORMAT_7BITS, address);
@@ -573,6 +574,9 @@ i2c_status_enum _i2c_busy_wait(i2c_t *obj)
 
 void i2c_set_clock(i2c_t *obj, uint32_t clock_hz)
 {
+    /* i2c_clock_config() ORs CLKC, FAST and DTCY into CKCFG without clearing the previous
+       value: clear it first, or a second configuration gives a wrong (usually slower) clock */
+    I2C_CKCFG(obj->i2c) = 0;
     i2c_clock_config(obj->i2c, clock_hz, I2C_DTCY_2);
 }
 
